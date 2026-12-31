@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <solid android:color="#1b4037" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/cover" android:inset="12%" />
+    </foreground>
+</adaptive-icon>

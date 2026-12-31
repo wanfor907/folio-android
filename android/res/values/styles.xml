@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="folio_window_background">#e6e3db</color>
+    <bool name="folio_light_window">true</bool>
+    <style name="Folio" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:isLightTheme">@bool/folio_light_window</item>
+        <item name="android:windowBackground">@color/folio_window_background</item>
+        <item name="android:colorAccent">#1b5046</item>
+        <item name="android:windowLightStatusBar">@bool/folio_light_window</item>
+        <item name="android:windowLightNavigationBar">@bool/folio_light_window</item>
+        <item name="android:statusBarColor">@color/folio_window_background</item>
+        <item name="android:navigationBarColor">@color/folio_window_background</item>
+        <item name="android:enforceNavigationBarContrast">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

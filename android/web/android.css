@@ -1,0 +1,448 @@
+/* 安卓由系统处理安全区域和本地书库，不再显示添加到主屏幕的网页提示。 */
+#st-keep { display: none !important; }
+html[data-scheme='dark'] { --bg: #000; --fg: #f4f4f0; color-scheme: dark; }
+
+/* 玻璃只属于导航和工具，书本、手写层和纸张继续由原阅读器绘制。 */
+body {
+  --binding: #527aab;
+  --glass-tint: rgba(249, 252, 255, .27);
+  --glass-bright: rgba(255, 255, 255, .91);
+  --glass-soft: rgba(255, 255, 255, .36);
+  --glass-rim: #fff;
+  --glass-shade: rgba(35, 41, 55, .24);
+  --glass-ink: #152330;
+  --glass-accent: #0259bc;
+  --glass-blur: blur(18px) saturate(185%) brightness(1.04);
+  --glass-cool: rgba(131, 194, 255, .41);
+  --glass-warm: color-mix(in srgb, var(--binding) 29%, transparent);
+  --bottom-space: calc(var(--b) + 12px);
+  --nav-height: 54px;
+  --dock-height: calc(var(--bottom-space) + var(--nav-height));
+}
+body:is([data-theme='dark'], [data-theme='color'], [data-night]) {
+  --glass-tint: rgba(23, 30, 41, .64);
+  --glass-bright: rgba(246, 252, 255, .41);
+  --glass-soft: rgba(211, 228, 255, .12);
+  --glass-rim: rgba(255, 255, 255, .73);
+  --glass-shade: rgba(0, 0, 0, .6);
+  --glass-ink: #f6f8ff;
+  --glass-accent: #89ccff;
+  --glass-cool: rgba(101, 166, 248, .35);
+  --glass-warm: color-mix(in srgb, var(--binding) 44%, transparent);
+  --glass-blur: blur(18px) saturate(165%) brightness(.92);
+}
+
+/* 上沿镜面、下沿聚光和冷暖两侧的环境反射分开处理，背景从中央透出。 */
+body #bar .cap, #bar #bar-name, #tray, #tray-mini, .pop, #flag-tip, #toast, #empty button,
+#finder, #tray #rb-back {
+  background:
+    radial-gradient(ellipse 70% 54% at 29% 0%, var(--glass-bright), transparent 83%),
+    radial-gradient(ellipse 62% 32% at 80% 105%, var(--glass-rim), transparent 89%),
+    radial-gradient(ellipse 68% 155% at -10% 70%, var(--glass-cool), transparent 86%),
+    radial-gradient(ellipse 80% 142% at 103% 98%, var(--glass-warm), transparent 80%),
+    linear-gradient(119deg, var(--glass-soft), transparent 40%, transparent 66%, var(--glass-soft)),
+    var(--glass-tint);
+  box-shadow:
+    inset 0 1.4px 1px var(--glass-rim), inset 1px 0 1px var(--glass-soft),
+    inset 0 -1px 1px var(--glass-rim), inset 0 -4px 6px -4px var(--glass-shade),
+    inset 2.5px 2px 5px -2px var(--glass-bright), inset -2px -1px 5px -2px var(--glass-bright),
+    0 0 0 .6px color-mix(in srgb, var(--fg) 14%, transparent),
+    0 3px 6px -3px var(--glass-shade), 0 11px 24px -9px var(--glass-shade);
+}
+#bar .cap, #bar-name, #tray, #tray-mini, .pop, #flag-tip, #toast.on, #empty button, #finder {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+#bar .cap, #bar-name, #empty button, .language-options { position: relative; }
+/* 细亮边在两侧转暗，弧面下沿再次聚光。只有轮廓着色，中央图标不被叠层冲淡。 */
+@supports (mask-composite: exclude) {
+  #bar .cap::after, #bar-name::after, #tray::after, #empty button::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(151deg, var(--glass-rim) 4%, transparent 31%, var(--glass-shade) 57%,
+      var(--glass-rim) 83%, transparent);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+#bar .cap::before, #tray::before, #bar-name::before, #empty button::before, .language-options::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(72px 55px at var(--glint-x, 50%) 75%, var(--glass-bright), transparent);
+  opacity: 0;
+  transition: opacity .42s ease-out;
+}
+#bar .cap:active::before, #tray:active::before, #bar-name:active::before,
+#empty button:active::before, .language-options:active::before { opacity: .88; transition-duration: .06s; }
+#bar .ib, #tray > *, #empty button svg { position: relative; }
+#bar {
+  inset: auto 0 var(--bottom-space);
+  max-width: 1080px;
+  margin-inline: auto;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  padding-top: 0;
+  padding-inline: calc(var(--l) + 10px) calc(var(--r) + 10px);
+}
+#bar .cap {
+  height: var(--nav-height);
+  padding: 0 5px;
+  align-items: center;
+  border-radius: 999px;
+  color: var(--glass-ink);
+}
+#bar .ib, #tray .ib { height: 44px; border-radius: 999px; }
+#bar .ib svg, #tray .ib svg { width: 22px; height: 22px; }
+#bar-name {
+  justify-self: center;
+  max-width: min(calc(100% - 16px), 520px);
+  padding-inline: 16px;
+  height: 34px;
+  font: 500 15px/34px var(--ui);
+  letter-spacing: .01em;
+}
+body[data-mode='shelf'] #bar-name, #tray, #finder, #empty button { color: var(--glass-ink); }
+#bar .cap:last-child { --glass-cool: color-mix(in srgb, var(--binding) 18%, transparent); --glass-warm: rgba(95, 188, 228, .28); }
+/* 木纹书柜和横屏书页可能很深，浅色控件在这些背景上需要更厚的底色。 */
+body[data-theme='light']:not([data-night]) #bar:has(#case-btn[aria-pressed='true']) { --glass-tint: rgba(247, 250, 255, .56); }
+body[data-mode='reading'][data-theme='light']:not([data-night]) { --glass-tint: rgba(247, 250, 255, .46); }
+/* 书架背景开阔，在玻璃后留一小片来自书封与环境光的反射。 */
+body[data-mode='shelf'] #bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -40px 0 calc(-1 * var(--bottom-space));
+  background:
+    radial-gradient(ellipse 48% 63% at 46% 77%, var(--glass-warm), transparent),
+    radial-gradient(ellipse 42% 72% at 85% 96%, var(--glass-cool), transparent);
+  opacity: .52;
+  pointer-events: none;
+}
+#bar #add-btn:not(:disabled), #empty-add svg { color: var(--glass-accent); }
+body[data-mode='reading'][data-chrome='hidden'] #bar { transform: translateY(20px); }
+#tray { bottom: calc(var(--dock-height) + 10px); border-radius: 32px; }
+#rb-pages { font-weight: 550; border-radius: 24px; overflow: hidden; text-overflow: ellipsis; }
+#tray #rb-back { position: absolute; max-width: 100%; }
+#rb-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bar .ib:not(:disabled), #tray .ib:not(:disabled), #rb-pages, #empty button, .menu button {
+  transition: transform .26s cubic-bezier(.22, 1.4, .38, 1), background-color .16s, color .16s;
+}
+#bar .ib:is([aria-expanded='true'], [aria-pressed='true']),
+#tray .ib[aria-pressed='true']:not(#rb-bookmark) {
+  color: var(--glass-accent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: inset 0 1px 1px var(--glass-soft);
+}
+#bar .ib:not(:disabled):active, #tray .ib:not(:disabled):active, #rb-pages:active,
+#empty button:active, .menu button:not(:disabled):active {
+  transform: scale(.93);
+  background-color: color-mix(in srgb, var(--glass-accent) 15%, var(--glass-tint));
+  transition-duration: .08s;
+}
+#tray .tray-pages { border-right: 1px solid var(--fill2); }
+#tray .tray-more { border-left: 1px solid var(--fill2); }
+#toast, .pop, #finder, #tray #rb-back {
+  --glass-tint: color-mix(in srgb, var(--panel) 78%, transparent);
+  --glass-cool: color-mix(in srgb, var(--glass-accent) 8%, transparent);
+  --glass-warm: color-mix(in srgb, var(--binding) 9%, transparent);
+}
+body[data-mode='shelf'] #toast { bottom: calc(var(--dock-height) + 14px); }
+body[data-mode='reading']:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-height) + 88px); }
+body[data-consult]:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-height) + 14px); }
+.pop { border-radius: 26px; }
+.pop.menu { padding: 7px; }
+.menu button { border-radius: 18px; }
+/* 大面板使用实体底色，避免在整屏内容滚动时重复采样底图。 */
+#panel {
+  border-radius: 29px;
+  background:
+    radial-gradient(ellipse 100% 200px at 95% -12%, var(--glass-cool), transparent),
+    linear-gradient(145deg, var(--glass-soft), transparent 24%), var(--panel);
+  box-shadow: inset 0 1px 1px var(--glass-rim), inset 1px 0 2px var(--glass-soft), 0 8px 32px var(--glass-shade);
+}
+.panel-head { padding-top: 10px; }
+.panel-head h2 { letter-spacing: -.02em; font-weight: 650; }
+#panel-close { background: var(--fill); box-shadow: inset 0 1px 1px var(--glass-rim); }
+.find { border-radius: 24px; }
+.panel-body h3 { font-weight: 600; }
+
+/* 设置的三个分页都保留文字，窄屏优先给文字留出空间。 */
+.settings-tabs button { gap: 5px; min-width: 0; height: 42px; font-size: 14px; font-weight: 500; }
+.settings-tabs button svg { width: 19px; height: 19px; }
+@media (max-width: 355px) {
+  .settings-tabs button svg { display: none; }
+}
+
+#android-about { overflow-wrap: anywhere; }
+#android-about header { display: flex; align-items: center; gap: 15px; margin: 24px 2px; }
+#android-about header img {
+  border-radius: 14px;
+  box-shadow: 0 1px 2px var(--glass-shade), 0 5px 12px -6px var(--glass-shade);
+}
+#android-about header strong { font-size: 24px; font-weight: 650; letter-spacing: -.025em; }
+#android-about .app-version { margin-top: 3px; font-size: 15px; color: var(--text2); }
+#android-update { margin-bottom: 24px; }
+#android-update .update-status { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text2); }
+#android-update .update-status:not(:empty) { margin-bottom: 10px; }
+#android-update[data-update-state='available'] .update-status { font-weight: 600; color: var(--fg); }
+#android-update .update-release {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(148deg, var(--glass-soft), transparent 64%), var(--fill);
+}
+#android-update .update-release > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+#android-update .update-version { font-size: 15px; font-weight: 650; }
+#android-update .update-size, #android-update .update-meter span {
+  color: var(--text2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#android-update .update-release ul { margin: 9px 0 0; padding-bottom: 0; }
+#android-update .update-meter { display: grid; gap: 6px; margin: 0 0 10px; }
+#android-update .update-meter span { text-align: end; }
+#android-update progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  appearance: none;
+  accent-color: var(--glass-accent);
+  background-color: var(--fill2);
+}
+#android-update progress::-webkit-progress-bar { background: var(--fill2); }
+#android-update progress::-webkit-progress-value { border-radius: 8px; background: var(--glass-accent); }
+#android-update .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#android-update button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  color: var(--glass-ink);
+  font-size: 15px;
+  font-weight: 650;
+  background: linear-gradient(145deg, var(--glass-soft), transparent 65%),
+    color-mix(in srgb, var(--glass-accent) 18%, var(--panel));
+  box-shadow: inset 0 1px 1px var(--glass-rim), 0 2px 7px -4px var(--glass-shade);
+}
+#android-update button[data-action='cancel'], #android-update .update-recheck {
+  color: var(--fg);
+  background: var(--fill);
+  box-shadow: none;
+}
+#android-update .update-recheck { font-weight: 500; }
+#android-update button:not(:disabled):active { background: color-mix(in srgb, var(--glass-accent) 25%, var(--panel)); }
+#android-update button:disabled { opacity: .55; }
+#android-update :is(button, .update-status):focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 2px; }
+#android-about .release-list { background: var(--fill); padding: 0 15px; border-radius: 20px; }
+#android-about details + details { border-top: 1px solid var(--fill2); }
+#android-about summary { min-height: 51px; gap: 6px; font-variant-numeric: tabular-nums; }
+#android-about summary b { flex: 1; font-size: 15px; font-weight: 600; }
+#android-about summary time { color: var(--text2); font-size: 13px; }
+#android-about summary svg { flex: none; width: 17px; height: 17px; }
+#android-about summary:focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 2px; }
+#android-about ul { margin: -1px 0 0; padding: 0 0 16px 17px; font-size: 14px; line-height: 1.55; }
+#android-about li + li { margin-top: 7px; }
+#android-about li::marker { color: var(--glass-accent); }
+
+/* 两项设置优先显示。缩略图分别示意随系统、日间纸张和夜读纸张。 */
+#android-preferences { margin-top: 20px; }
+#android-preferences fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#android-preferences fieldset + fieldset { margin-top: 20px; }
+#android-preferences legend { padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+#android-preferences label { flex: 1; min-width: 0; position: relative; cursor: pointer; }
+#android-preferences input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#android-preferences input:focus-visible + * { outline: 2px solid var(--glass-accent); outline-offset: 3px; }
+#android-preferences span { display: block; pointer-events: none; text-align: center; font-size: 15px; }
+.language-options, .appearance-options { display: flex; gap: 10px; }
+.language-options {
+  border-radius: 24px;
+  gap: 2px;
+  padding: 4px;
+  background: linear-gradient(155deg, var(--fill2), var(--fill) 52%);
+  box-shadow: inset 0 1px 2px var(--fill);
+}
+.language-options span { line-height: 40px; color: var(--text2); border-radius: 21px; }
+.language-options input:checked + span {
+  background: linear-gradient(157deg, var(--glass-bright), transparent 56%), var(--raised);
+  box-shadow: inset 0 1px 1px var(--glass-rim), 0 1px 5px var(--glass-shade);
+  color: var(--fg);
+  font-weight: 600;
+}
+.appearance-options i {
+  --paper: #fffdf6;
+  --print: #7e7364;
+  --room: #ded7c9;
+  display: grid;
+  place-items: center;
+  height: 69px;
+  border-radius: 17px;
+  background: radial-gradient(ellipse at 50% -20%, #ffffff3b, transparent 90%), var(--room);
+  box-shadow: inset 0 0 0 1px var(--fill2);
+  pointer-events: none;
+}
+.appearance-options b {
+  width: 53px;
+  height: 39px;
+  display: block;
+  position: relative;
+  border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(to right, transparent 41%, #0e11152b 49%, #fff3 54%, transparent 60%), var(--paper);
+  box-shadow: 0 1px 0 1px #886044, 0 4px 7px #24170c38;
+}
+.appearance-options b::before, .appearance-options b::after {
+  content: '';
+  position: absolute;
+  inset: 9px 31px 8px 5px;
+  background: repeating-linear-gradient(to bottom, var(--print) 0 1.5px, transparent 1.5px 5px);
+  opacity: .74;
+}
+.appearance-options b::after { inset-inline: 31px 5px; }
+.appearance-options [value="dark"] + i { --room: #192131; --paper: #374151; --print: #efe5cf; }
+.appearance-options [value="system"] + i {
+  --room: linear-gradient(90deg, #ded7c9 50%, #192131 50%);
+  --paper: linear-gradient(90deg, #fffdf6 50%, #374151 50%);
+}
+.appearance-options [value="system"] + i b::after { --print: #efe5cf; }
+.appearance-options span { margin-top: 9px; color: var(--text2); }
+.appearance-options input:checked + i { outline: 2.5px solid var(--glass-accent); outline-offset: 2px; }
+.appearance-options input:checked ~ span { font-weight: 600; color: var(--glass-accent); }
+.appearance-options label:active i { transform: scale(.96); }
+
+/* 大幅翻动时只保留高光和透色，不反复模糊不断变化的书页。 */
+body[data-book-motion] :is(#bar, #tray, #tray-mini) {
+  --glass-blur: none;
+  --glass-tint: color-mix(in srgb, var(--panel) 80%, transparent);
+}
+
+/* 搜索导航单独在上侧，给结果计数和关闭按钮留出空间。 */
+#find-what, #find-what span { min-width: 0; }
+#find-what { overflow: hidden; }
+#find-what small { white-space: nowrap; }
+#finder { top: calc(var(--t) + 10px); }
+
+/* 横竖屏切换时只过渡显隐，避免工具盘从屏幕中点向右越界。 */
+@media (min-width: 641px) {
+  #tray { width: max-content; left: 0; right: 0; margin-inline: auto; transform: none; }
+  body[data-mode='reading'][data-chrome='hidden'] #tray { transform: translateY(18px) scale(.94); }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  #tray .ib { min-width: 40px; }
+  #tray .tray-tools { margin-inline: 4px; }
+  #tray .tray-tools button { width: 40px; }
+  #tray .tray-tools canvas { left: -4px; }
+}
+@media (max-width: 640px) {
+  body[data-mode='shelf'] #bar .ib { min-width: min(46px, calc((100vw - 50px) / 9)); }
+  body[data-mode='reading'] #bar .ib { min-width: min(46px, calc((100vw - 50px) / 8)); }
+  body[data-mode='shelf'] #bar .cap { grid-row: 2; }
+  body[data-mode='shelf'] #bar-name { grid-row: 1; margin-bottom: 10px; }
+  body[data-mode='shelf']:has(#bar-name:not([hidden])) #toast { bottom: calc(var(--dock-height) + 58px); }
+  #bar #light-btn { flex-direction: column; }
+  #bar #light-time:not(:empty) { padding: 0; font: 550 11px/12px var(--ui); }
+  #tray { padding-inline: 6px; }
+  #tray .tray-pages { min-width: 0; }
+  #tray .tray-tools, #tray .tray-more { flex: none; }
+}
+/* 短窗口中将书架名放在两组按钮之间，避免第二行盖住封面。 */
+@media (max-width: 640px) and (max-height: 560px) {
+  body[data-mode='shelf'] #bar:has(#bar-name:not([hidden])) .ib {
+    min-width: clamp(26px, calc((100vw - 110px) / 9), 44px);
+  }
+  body[data-mode='shelf'] #bar .cap { grid-row: 1; }
+  body[data-mode='shelf'] #bar-name {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: calc(100% - 8px);
+    margin-bottom: 0;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  #empty { bottom: var(--dock-height); gap: 10px; }
+  #empty-add { height: min(86px, 26vh); width: min(86px, 26vh); }
+}
+/* 宽横屏把工具盘放在导航两组按钮之间，读者能看到更多正文。 */
+@media (min-width: 760px) and (max-height: 600px) {
+  body[data-mode='reading']:not([data-consult]) {
+    --unit: min(46px, calc((100vw - 100px) / 21));
+    --nav-height: 58px;
+    --bottom-space: calc(var(--b) + 8px);
+    --group-end: 5;
+  }
+  body[data-mode='reading']:has(#type-btn[hidden]) { --group-end: 4; }
+  body[data-mode='reading']:not([data-consult]) #bar-name { display: none; }
+  body[data-mode='reading']:not([data-consult]) #bar { max-width: none; }
+  body[data-mode='reading']:not([data-consult]) #bar .ib, #tray .ib { min-width: var(--unit); }
+  #bar #light-btn { flex-direction: column; }
+  #bar #light-time:not(:empty) { padding: 0; font: 550 11px/12px var(--ui); }
+  #tray {
+    left: calc(var(--l) + 27px + 3 * var(--unit));
+    right: calc(var(--r) + 27px + var(--group-end) * var(--unit));
+    bottom: var(--bottom-space);
+    width: auto;
+    max-width: 670px;
+    height: var(--nav-height);
+    justify-content: space-evenly;
+    padding-inline: 4px;
+  }
+  #tray .tray-tools { height: 100%; margin: 0; }
+  #tray .tray-tools button { width: var(--unit); height: 100%; }
+  #tray .tray-tools canvas { left: calc(50% - 24px); }
+  #rb-hand { margin-left: 0; }
+  #tray #rb-pages { min-width: 50px !important; padding-inline: 2px; }
+  body[data-mode='reading']:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-height) + 14px); }
+}
+/* 窄屏看双页时把两个页码分行，给书签、画笔、撤销和重做保留触控位置。 */
+@media (max-width: 430px), (min-width: 760px) and (max-height: 600px) {
+  #rb-pages:has(#rb-right:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    font-size: 14px;
+    line-height: 18px;
+  }
+  #rb-pages:has(#rb-right:not(:empty)) i { display: none; }
+  #rb-pages span { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 359px) {
+  #bar .ib svg { width: 20px; height: 20px; }
+  #tray #rb-pages { min-width: 40px !important; }
+  #tray :is(#rb-undo, #rb-redo, #rb-bookmark) { min-width: 34px; width: 34px; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  body { --glass-blur: none; }
+  #bar .cap, #bar-name, #tray, #tray-mini, .pop, #flag-tip, #toast, #empty button, #finder, #tray #rb-back {
+    --glass-tint: var(--panel);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #bar .cap, #bar-name, #tray, #tray-mini, .pop, #flag-tip, #toast, #empty button, #finder, #tray #rb-back {
+    background: var(--panel) !important;
+    --glass-blur: none;
+    --glass-ink: var(--fg);
+  }
+  #bar .cap::before, #tray::before, #bar-name::before, #empty button::before, .language-options::before { display: none; }
+  body[data-mode='shelf'] #bar::before, #bar .cap::after, #bar-name::after, #tray::after, #empty button::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bar .ib:active, #tray .ib:active, #empty button:active, #rb-pages:active, .menu button:active,
+  .appearance-options label:active i {
+    transform: none !important;
+  }
+}
+
+/* 在窄屏上给书签和批注工具留出足够的点击空间。 */
+@media (max-width: 375px) {
+  #tray .tray-tools button { width: min(35px, calc((100vw - 198px) / 5)); }
+  #tray .tray-tools canvas { left: 50%; margin-left: -23px; }
+}
+@media (max-width: 359px) {
+  #tray .tray-tools button { width: min(35px, calc((100vw - 176px) / 5)); }
+}

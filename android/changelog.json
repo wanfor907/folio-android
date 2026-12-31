@@ -1,0 +1,101 @@
+[
+  {
+    "version": "1.0.11",
+    "code": 11100,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "在「关于」中检查更新，查看新版说明并下载。安装包通过校验后，由安卓系统确认覆盖升级。"
+    ],
+    "en": [
+      "Check for updates in About, read the release notes and download the new version. Android asks you to confirm the update after Folio verifies the APK."
+    ]
+  },
+  {
+    "version": "1.0.10",
+    "code": 11000,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "设置中新增「关于」页，可离线查看当前版本和历次更新日志。"
+    ],
+    "en": [
+      "The new About tab in Settings shows the app version and release notes, even offline."
+    ]
+  },
+  {
+    "version": "1.0.9",
+    "code": 10900,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "1.0.6 支持随时切换简体中文和英文界面。",
+      "1.0.7 玻璃工具栏新增书封映色和按压高光。",
+      "1.0.8 书架和阅读控件移到底部，轻点阅读页中央可隐藏或唤回。",
+      "1.0.9 外观可设为跟随系统、白天或夜间。"
+    ],
+    "en": [
+      "1.0.6 Switch between Simplified Chinese and English at any time.",
+      "1.0.7 Glass toolbars pick up cover colors and highlight when pressed.",
+      "1.0.8 Shelf and reader controls move to the bottom. Tap the center of a page to hide or show reader controls.",
+      "1.0.9 Follow the system appearance or choose Light or Dark."
+    ]
+  },
+  {
+    "version": "1.0.5-local.4",
+    "code": 10504,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "窄屏上的长双页页码自动分行，为工具按钮留出空间。",
+      "横屏书架根据可用空间调整书名位置。",
+      "横屏下优化搜索栏排版。",
+      "横屏下可滚动批注调色盘。"
+    ],
+    "en": [
+      "Long two-page numbers wrap on narrow screens to make room for toolbar buttons.",
+      "The shelf moves book titles to fit the available space in landscape.",
+      "The search bar fits better in landscape.",
+      "The annotation palette can scroll in landscape."
+    ]
+  },
+  {
+    "version": "1.0.5-local.3",
+    "code": 10503,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "导航栏和阅读工具采用带模糊和高光的玻璃样式。",
+      "Android 15 及以上设备在翻页时请求更高刷新率。",
+      "普通光照下，页面静止后暂停重绘。"
+    ],
+    "en": [
+      "Navigation and reader tools use a glass style with blur and highlights.",
+      "Page turns request a higher refresh rate on Android 15 and later.",
+      "With standard lighting, the reader pauses redrawing when pages are still."
+    ]
+  },
+  {
+    "version": "1.0.5-local.2",
+    "code": 10502,
+    "date": "2026-12-31",
+    "zh-CN": [
+      "修复 Android 16 的 WebView 133 上书页停在模糊占位图的问题。"
+    ],
+    "en": [
+      "Fixed pages getting stuck on blurred placeholders in WebView 133 on Android 16."
+    ]
+  },
+  {
+    "version": "1.0.5-local.1",
+    "code": 10501,
+    "date": "2026-12-30",
+    "zh-CN": [
+      "通过安卓文件选择器导入电子书或文件夹。",
+      "支持通过系统保存窗口导出 PDF。",
+      "支持将书库备份为 ZIP 文件。",
+      "阅读工具栏适配窄屏。"
+    ],
+    "en": [
+      "Import books or folders with the Android file picker.",
+      "Export PDFs with the Android save dialog.",
+      "Back up your library to a ZIP file.",
+      "The reader toolbar adapts to narrow screens."
+    ]
+  }
+]
