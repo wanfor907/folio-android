@@ -8,7 +8,8 @@
 
 - 已安装同一签名的旧版时，建议先在设置中备份书库，再打开 APK 选择「更新」。请保留旧应用和数据。
 - 从 1.0.11 起，点右下角齿轮，打开「关于 → 检查更新」。有新版时可查看说明、下载及安装。首次可能需要在 Android 中允许 Folio 安装应用，最后一步由系统请求确认。
-- 只有主动检查或下载时，更新功能才会连接 GitHub。安装前会核对大小、SHA-256、包名、版本和签名证书。更新检查无需上传书库。离线时仍可查看当前版本和更新日志。
+- 从 1.0.12 起，Folio 默认在启动时通过 GitHub 检查更新。发现新版时，可选「稍后」或「查看更新」。在「设置 → 关于」关掉「启动时自动检查更新」后，仍可手动检查。
+- 安装前会核对大小、SHA-256、包名、版本和签名证书。更新检查无需上传书库。离线时仍可查看当前版本和更新日志。
 
 ## 源码与构建
 
@@ -22,8 +23,8 @@ git clone --recurse-submodules https://github.com/wanfor907/folio-android.git
 
 ## 版权与许可
 
-Folio 原作 © 2026 proclus381。Android 适配修改于 2026 年 12 月 30 日至 31 日。原作及适配代码按 [GPL-3.0-only](LICENSE) 分发，不附带担保。字体、素材和第三方库的许可见 [版权说明](COPYRIGHT) 及完整源码包中对应的文件。
+Folio 原作 © 2026 proclus381。Android 适配修改于 2026 年 12 月 30 日至 2027 年 1 月 1 日。原作及适配代码按 [GPL-3.0-only](LICENSE) 分发，不附带担保。字体、素材和第三方库的许可见 [版权说明](COPYRIGHT) 及完整源码包中对应的文件。
 
 ## English
 
-An unofficial Android adaptation of Folio. Download the APK and the matching full source archive from [Releases](https://github.com/wanfor907/folio-android/releases/latest). Starting with 1.0.11, use **Settings → About → Check for updates**. Folio verifies the download and requests installation through Android. Back up your library before updating and keep the previous installation in place.
+An unofficial Android adaptation of Folio. Download the APK and the matching full source archive from [Releases](https://github.com/wanfor907/folio-android/releases/latest). Starting with 1.0.11, use **Settings → About → Check for updates**. As of 1.0.12, Folio also checks GitHub at launch and prompts you only if an update is available. To disable automatic checks, turn off **Check for updates at launch** in **Settings → About**. You can still check manually. Folio verifies the download and requests installation through Android. Back up your library before updating and keep the previous installation in place.

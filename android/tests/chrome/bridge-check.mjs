@@ -23,6 +23,25 @@ const types = { '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/
   '.webmanifest':'application/manifest+json', '.json':'application/json' };
 const origin = 'https://appassets.androidplatform.net';
 const errors = [];
+const nextRelease = { version: '1.0.13', size: 41548698, 'zh-CN': ['改进阅读体验'],
+  en: ['Improved reading', '<img src="/unexpected-update-image" alt="unsafe">'] };
+const updateMessages = page => page.evaluate(() =>
+  window.testUpdateBridge.messages.filter(data => data.startsWith('update:')));
+const sendUpdate = (page, state, detail = {}) => page.evaluate(status =>
+  window.testUpdateBridge.port.postMessage('update:' + JSON.stringify(status)), { state, ...detail });
+
+async function flushUpdateBridge(page) {
+  // 外观切换的主题色回执来自同一端口，用它确认前面的状态已处理且命令已送达。
+  const marker = await page.evaluate(() => {
+    const { port, messages } = window.testUpdateBridge;
+    const dark = window.folioSystemDark !== true;
+    port.postMessage('system-appearance:' + (dark ? 'dark' : 'light'));
+    return { start: messages.length, color: dark ? '#000000' : '#e6e3db' };
+  });
+  await page.waitForFunction(({ start, color }) =>
+    window.testUpdateBridge.messages.slice(start).includes(color), marker);
+}
+
 const browser = await chromium.launch({
   executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true,
   args: [...(process.env.FOLIO_QA_GPU === '1' ? ['--enable-gpu', '--use-angle=d3d11'] :
@@ -32,10 +51,14 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext({ viewport:{width:408,height:848}, deviceScaleFactor:1,
     hasTouch:true, isMobile:true, locale:'en-US', colorScheme:'light', serviceWorkers:'block' });
-  const page = await context.newPage();
-  page.setDefaultTimeout(65000);
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const newPage = async () => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(65000);
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    return page;
+  };
+  const page = await newPage();
   const fixture = resolve(qa,'fixtures','folio-qa-multipage.pdf');
   const loans = new Map([['/.open/selected', fixture]]);
   await context.route('**/*', async route => {
@@ -57,7 +80,7 @@ try {
   });
   await page.goto(origin + '/index.html?dev');
   await page.waitForFunction(() => window.folio?.lastRenderT && window.folioAndroidBack);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async release => {
     const app = window.folio;
     const { port1, port2 } = new MessageChannel();
     const captures = [];
@@ -78,6 +101,7 @@ try {
       if (data.startsWith('preferences:')) preferences.push(data);
       if (data.startsWith('update:')) updates.push(data);
       if (data === 'folder') {
+        port1.postMessage('read-start');
         port1.postMessage('folder:' + JSON.stringify([{path:'安卓书架/读书/folio-qa-multipage.pdf',url:'/.open/selected'}]));
       } else if (data.startsWith('save:')) {
         transfer = { ...JSON.parse(data.slice(5)), chunks:[], written:0 };
@@ -105,6 +129,18 @@ try {
       }
     };
     await wait(() => theme && Object.hasOwn(app, 'giveFile'));
+    // 启动检查收到「已是最新版本」后，仍从关于页的初始状态开始手动检查。
+    await wait(() => updates.length > 0);
+    const update = (state, detail = {}) => port1.postMessage('update:' + JSON.stringify({ state, ...detail }));
+    update('checking');
+    update('current');
+    port1.postMessage('system-appearance:light');
+    await wait(() => window.folioSystemDark === false);
+    const startupPrompt = !!document.querySelector('#android-update-prompt[open]');
+    app.ui.openSettings('about');
+    const startupCurrent = { state: updateCard().dataset.updateState, prompt: startupPrompt };
+    app.ui.closePanel();
+
     // 让安卓上报与浏览器媒体查询不同的深色状态，确认系统通知和手动选择的优先级。
     port1.postMessage('system-appearance:dark');
     await wait(() => window.folioSystemDark && theme === '#000000' && app.lighting.dark);
@@ -126,7 +162,6 @@ try {
     const back = window.folioAndroidBack() && !app.ui.panelMode;
     const atRoot = !window.folioAndroidBack();
 
-    const update = (state, detail = {}) => port1.postMessage('update:' + JSON.stringify({ state, ...detail }));
     const showUpdate = async (state, detail) => {
       update(state, detail);
       await wait(() => updateCard().dataset.updateState === state);
@@ -142,8 +177,6 @@ try {
       await wait(() => updates.length > index);
       if (updates[index] !== 'update:' + command) throw new Error('收到非预期更新命令 ' + updates[index]);
     }
-    const release = { version: '1.0.12', size: 41548698, 'zh-CN': ['改进阅读体验'],
-      en: ['Improved reading', '<img src="/unexpected-update-image" alt="unsafe">'] };
     const gotoTab = tab => document.querySelector(`[data-tab="${tab}"]`).click();
     app.ui.openSettings('about');
     const checkLabel = updateButton().textContent;
@@ -189,7 +222,7 @@ try {
     const beforeRecheck = updates.length;
     recheck.click();
     await wait(() => updates.length > beforeRecheck);
-    await showUpdate('available', { ...release, version: '1.0.13' });
+    await showUpdate('available', { ...release, version: '1.0.14' });
     await clickUpdate('download', 'Download and install');
     await showUpdate('verifying', release);
     const verifying = updateStatus();
@@ -231,23 +264,24 @@ try {
     const failed = await app.giveFile(sample).then(() => false, e => e.message.includes('文件不完整'));
     return {back, atRoot, theme, preferences, manual, pages:book.pages, shelf:app.shelves.find(s => s.id===book.shelf)?.name,
       section:book.section, saved, cancelled, failed, captures, updates,
-      updater: { previewDisabled, checkLabel, checking, current, network, chineseNotes, english, reopened, progress,
+      updater: { previewDisabled, startupCurrent, checkLabel, checking, current, network, chineseNotes, english, reopened, progress,
         cancelledDownload, downloadFailed, verifying, verificationFailed, permission, installing, cancelledInstall,
         installFailed, installed } };
-  });
+  }, nextRelease);
   const {captures, ...checks} = result;
   console.log('消息和归架', JSON.stringify(checks));
   assert(checks.back && checks.atRoot && checks.saved && checks.cancelled && checks.failed);
   assert(checks.manual);
   assert.deepEqual(checks.preferences, ['preferences:en:system', 'preferences:zh-CN:system',
     'preferences:zh-CN:light', 'preferences:zh-CN:system', 'preferences:en:system', 'preferences:zh-CN:system']);
-  assert.deepEqual(checks.updates, ['check', 'check', 'check', 'download', 'cancel', 'check', 'download', 'download',
+  assert.deepEqual(checks.updates, ['check', 'check', 'check', 'check', 'download', 'cancel', 'check', 'download', 'download',
     'check', 'download', 'check', 'install', 'install', 'install', 'install'].map(command => 'update:' + command));
   assert.deepEqual(checks.updater, {
-    previewDisabled: true, checkLabel: '检查更新', checking: '正在检查更新…', current: '已是最新版本。',
+    previewDisabled: true, startupCurrent: { state: 'idle', prompt: false },
+    checkLabel: '检查更新', checking: '正在检查更新…', current: '已是最新版本。',
     network: '无法连接更新服务，请检查网络后重试。', chineseNotes: ['改进阅读体验'],
     english: { status: 'Update available', notes: ['Improved reading', '<img src="/unexpected-update-image" alt="unsafe">'],
-      version: '1.0.12', size: '41.5 MB', unsafeElement: false },
+      version: nextRelease.version, size: '41.5 MB', unsafeElement: false },
     reopened: 'Update available', progress: { max: 41548698, value: 20774349, hidden: false },
     cancelledDownload: 'Download cancelled.', downloadFailed: 'The download failed. Try again.',
     verifying: 'Verifying the update…', verificationFailed: 'The update could not be verified. Check for updates again.',
@@ -267,7 +301,204 @@ try {
   await writeFile(resolve(qa,'bridge-backup.zip'),buffers[0]);
   await writeFile(resolve(qa,'bridge-export.pdf'),buffers[1]);
   assert.equal(loans.size,0);
+  await page.close();
+
+  // 每次用独立页面启动，沿用同一个浏览器上下文中的语言和更新偏好。
+  async function startUpdateSession(holdFirstFrame = false) {
+    const session = await newPage();
+    await session.bringToFront();
+    const mainScript = Promise.withResolvers();
+    if (holdFirstFrame) {
+      await session.route('**/js/main.js', async route => {
+        await mainScript.promise;
+        await route.fallback();
+      });
+    }
+    try {
+      await session.goto(origin + '/index.html?dev', { waitUntil: 'commit' });
+      await session.waitForFunction(() => !!window.folioAndroidBack);
+      await session.evaluate(() => {
+        const { port1, port2 } = new MessageChannel();
+        const messages = [];
+        port1.onmessage = ({ data }) => messages.push(data);
+        window.testUpdateBridge = { port: port1, messages };
+        window.postMessage('folio-android', location.origin, [port2]);
+      });
+      if (holdFirstFrame) {
+        await session.waitForFunction(() => window.testUpdateBridge.messages.includes('preferences:zh-CN:system'));
+        assert.equal(await session.evaluate(() => !!window.folio?.lastRenderT), false);
+        assert.deepEqual(await updateMessages(session), [], '首帧前发送了更新检查');
+      }
+    } finally {
+      mainScript.resolve();
+    }
+    await session.waitForFunction(() => window.folio?.lastRenderT &&
+      window.testUpdateBridge.messages.some(data => data.startsWith('#')));
+    return session;
+  }
+
+  async function expectStartupCheck(session) {
+    await session.waitForFunction(() => window.testUpdateBridge.messages.includes('update:check'));
+    assert.deepEqual(await updateMessages(session), ['update:check']);
+    await sendUpdate(session, 'checking');
+  }
+
+  const openAbout = session => session.evaluate(() => { window.folio.ui.openSettings('about'); });
+  const dialog = session => session.locator('dialog#android-update-prompt[open]');
+  const updateCard = session => session.locator('#android-update');
+  const checkButton = session => updateCard(session).locator('.update-actions button').first();
+  const switchSelector = 'button#android-auto-update[role="switch"]';
+
+  const networkError = await startUpdateSession(true);
+  await expectStartupCheck(networkError);
+  await sendUpdate(networkError, 'error', { reason: 'network' });
+  await flushUpdateBridge(networkError);
+  assert.equal(await dialog(networkError).count(), 0);
+  await openAbout(networkError);
+  assert.equal(await updateCard(networkError).getAttribute('data-update-state'), 'idle');
+  assert.deepEqual(await updateMessages(networkError), ['update:check']);
+  await networkError.close();
+
+  async function showStartupPrompt(session, laterLabel, viewLabel) {
+    await expectStartupCheck(session);
+    await sendUpdate(session, 'available', nextRelease);
+    const prompt = dialog(session);
+    await prompt.waitFor();
+    assert.ok(await prompt.evaluate(el => el.matches(':modal') &&
+      !window.folio.reader.isOpen && !window.folio.ui.panelMode));
+    assert.ok((await prompt.innerText()).includes(nextRelease.version));
+    assert.equal(await prompt.locator('li img').count(), 0);
+    const later = prompt.locator('button[data-action="later"]');
+    const view = prompt.locator('button[data-action="view"]');
+    assert.equal(await later.innerText(), laterLabel);
+    assert.equal(await view.innerText(), viewLabel);
+    return { later, view };
+  }
+
+  const dismissed = await startUpdateSession();
+  const { later } = await showStartupPrompt(dismissed, '稍后', '查看更新');
+  await later.tap();
+  await flushUpdateBridge(dismissed);
+  assert.equal(await dialog(dismissed).count(), 0);
+  assert.equal(await dismissed.evaluate(() => !!window.folio.ui.panelMode), false);
+  assert.deepEqual(await updateMessages(dismissed), ['update:check']);
+  await dismissed.close();
+
+  const backedOut = await startUpdateSession();
+  await showStartupPrompt(backedOut, '稍后', '查看更新');
+  assert.equal(await backedOut.evaluate(() => window.folioAndroidBack()), true);
+  await flushUpdateBridge(backedOut);
+  assert.equal(await dialog(backedOut).count(), 0);
+  assert.equal(await backedOut.evaluate(() => !!window.folio.ui.panelMode), false);
+  assert.deepEqual(await updateMessages(backedOut), ['update:check']);
+  await backedOut.evaluate(() => { window.folio.ui.openSettings(); });
+  await backedOut.locator('#android-preferences input[value="en"]').tap();
+  assert.equal(await backedOut.locator('html').getAttribute('lang'), 'en');
+  await backedOut.close();
+
+  const viewed = await startUpdateSession();
+  const { view } = await showStartupPrompt(viewed, 'Later', 'View update');
+  await view.tap();
+  await flushUpdateBridge(viewed);
+  assert.equal(await dialog(viewed).count(), 0);
+  assert.equal(await viewed.locator('[data-tab="about"]').getAttribute('aria-selected'), 'true');
+  await updateCard(viewed).waitFor();
+  assert.equal(await updateCard(viewed).getAttribute('data-update-state'), 'available');
+  assert.equal(await updateCard(viewed).locator('.update-version').innerText(), nextRelease.version);
+  assert.equal(await checkButton(viewed).innerText(), 'Download and install');
+  assert.deepEqual(await updateMessages(viewed), ['update:check']);
+  const toggle = viewed.locator(switchSelector);
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+  await toggle.tap();
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+  assert.equal(await viewed.evaluate(() => localStorage.getItem('folio.autoUpdate')), 'false');
+  await viewed.close();
+
+  const optedOut = await startUpdateSession();
+  await flushUpdateBridge(optedOut);
+  assert.deepEqual(await updateMessages(optedOut), []);
+  await openAbout(optedOut);
+  const persistedToggle = optedOut.locator(switchSelector);
+  assert.equal(await persistedToggle.getAttribute('aria-checked'), 'false');
+  await checkButton(optedOut).tap();
+  await optedOut.waitForFunction(() => window.testUpdateBridge.messages.includes('update:check'));
+  await sendUpdate(optedOut, 'checking');
+  await sendUpdate(optedOut, 'available', nextRelease);
+  await flushUpdateBridge(optedOut);
+  assert.equal(await updateCard(optedOut).getAttribute('data-update-state'), 'available');
+  assert.equal(await dialog(optedOut).count(), 0);
+  assert.equal(await checkButton(optedOut).innerText(), 'Download and install');
+  assert.deepEqual(await updateMessages(optedOut), ['update:check']);
+  await persistedToggle.tap();
+  assert.equal(await persistedToggle.getAttribute('aria-checked'), 'true');
+  assert.equal(await optedOut.evaluate(() => localStorage.getItem('folio.autoUpdate')), 'true');
+  await optedOut.close();
+
+  // 检查未结束时主动点击，只接管已有请求。关闭开关则丢弃已排队的旧结果。
+  const manual = await startUpdateSession();
+  await expectStartupCheck(manual);
+  await openAbout(manual);
+  await checkButton(manual).tap();
+  await sendUpdate(manual, 'error', { reason: 'network' });
+  await flushUpdateBridge(manual);
+  assert.equal(await updateCard(manual).getAttribute('data-update-state'), 'error');
+  assert.deepEqual(await updateMessages(manual), ['update:check']);
+  await manual.close();
+
+  const cancelled = await startUpdateSession();
+  await expectStartupCheck(cancelled);
+  await openAbout(cancelled);
+  await cancelled.locator(switchSelector).tap();
+  await checkButton(cancelled).tap();
+  await sendUpdate(cancelled, 'available', nextRelease);
+  await sendUpdate(cancelled, 'checking');
+  await sendUpdate(cancelled, 'current');
+  await flushUpdateBridge(cancelled);
+  assert.equal(await updateCard(cancelled).getAttribute('data-update-state'), 'current');
+  assert.equal(await dialog(cancelled).count(), 0);
+  assert.deepEqual(await updateMessages(cancelled), ['update:check', 'update:cancel', 'update:check']);
+  await cancelled.locator(switchSelector).tap();
+  await cancelled.close();
+
+  // 启动结果到达时按键仍在按下状态，松手不得自动下载。
+  const held = await startUpdateSession();
+  await expectStartupCheck(held);
+  await openAbout(held);
+  await checkButton(held).focus();
+  await held.keyboard.down('Space');
+  await sendUpdate(held, 'available', nextRelease);
+  await held.locator('#android-update[data-update-state="available"]').waitFor();
+  await held.keyboard.up('Space');
+  await flushUpdateBridge(held);
+  assert.equal(await dialog(held).count(), 0);
+  assert.deepEqual(await updateMessages(held), ['update:check']);
+  await held.close();
+
+  // 原生扫描文件时延后提示，扫描结束后也不能抢走笔记输入焦点。
+  const busy = await startUpdateSession();
+  await expectStartupCheck(busy);
+  await busy.evaluate(() => window.testUpdateBridge.port.postMessage('read-start'));
+  await sendUpdate(busy, 'available', nextRelease);
+  await flushUpdateBridge(busy);
+  assert.equal(await dialog(busy).count(), 0);
+  await busy.evaluate(() => {
+    const field = document.getElementById('note-in');
+    field.hidden = false;
+    field.focus();
+    window.testUpdateBridge.port.postMessage('read-error');
+  });
+  await flushUpdateBridge(busy);
+  assert.equal(await busy.evaluate(() => document.activeElement.id), 'note-in');
+  await busy.evaluate(() => { document.getElementById('note-in').hidden = true; });
+  await dialog(busy).waitFor();
+  await busy.keyboard.press('Escape');
+  await dialog(busy).waitFor({ state: 'hidden' });
+  assert.deepEqual(await updateMessages(busy), ['update:check']);
+  await busy.close();
+
   assert.deepEqual(errors,[]);
+  console.log('手动接管、关闭后重查、按住检查键、扫描和笔记输入期间延后提醒通过');
+  console.log('启动检查、静默结果、中英文提示、查看更新和开关跨启动验证通过');
   console.log('通过，备份、PDF、三段传输的字节数',buffers.map(b => b.length));
 } finally {
   if (errors.length) console.error('加载异常',errors.slice(0,5));

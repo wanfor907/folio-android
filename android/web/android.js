@@ -4,6 +4,11 @@
   if (location.origin !== 'https://appassets.androidplatform.net' || window !== window.top) return;
 
   window.folioAndroidBack = () => {
+    const prompt = document.getElementById('android-update-prompt');
+    if (prompt?.open) {
+      prompt.close();
+      return true;
+    }
     const app = window.folio;
     if (!app?.reader) return false;
     const field = document.activeElement;
@@ -50,6 +55,7 @@
     });
 
     let transfer;
+    let readingFiles = 0;
     function save(file) {
       if (transfer) return Promise.reject(new Error(text('已有导出任务正在进行', 'Another export is in progress')));
       return new Promise((resolve, reject) => {
@@ -135,6 +141,11 @@
         if (!timer) timer = setTimeout(paintBars, 100);
       }).observe(theme, { attributes: true, attributeFilter: ['content'] });
       paintBars();
+
+      // 等首帧完成再查询。恢复备份引发的页面重载、切回前台都不算再次启动。
+      if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') {
+        window.folioPreferences.checkOnStartup(() => readingFiles > 0 || !!transfer);
+      }
     });
     port.onmessage = async ({ data }) => {
       if (typeof data !== 'string') return;
@@ -163,13 +174,18 @@
         } else item.resolve(data === 'saved');
         return;
       }
+      if (data === 'read-start') {
+        readingFiles++;
+        return;
+      }
+      if (data !== 'read-error' && !data.startsWith('folder:') && !data.startsWith('book:')) return;
       try {
         if (data === 'read-error') throw new Error('Unavailable document');
-        if (data.startsWith('folder:') || data.startsWith('book:')) {
-          await take(JSON.parse(data.slice(data.indexOf(':') + 1)), data.startsWith('folder:'));
-        }
+        await take(JSON.parse(data.slice(data.indexOf(':') + 1)), data.startsWith('folder:'));
       } catch {
         (await ready).ui.toast(text('文件读取失败，请重新选择', 'Could not read the file. Please select it again.'), 4000);
+      } finally {
+        readingFiles = Math.max(0, readingFiles - 1);
       }
     };
     window.folioPreferences.connectUpdater((action) => {

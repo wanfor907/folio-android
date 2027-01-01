@@ -56,6 +56,7 @@
     'ready', 'permission', 'installing', 'cancelled', 'error', 'installed']);
   let update = { state: 'idle' };
   let sendUpdate;
+  let startup;
   const read = (key, choices, fallback) => {
     try {
       const value = localStorage.getItem('folio.' + key);
@@ -70,6 +71,7 @@
 
   root.lang = read('language', languages, /^zh\b/i.test(navigator.language) ? 'zh-CN' : 'en');
   root.dataset.appearance = read('appearance', appearances, 'system');
+  let autoUpdate = read('autoUpdate', ['true', 'false'], 'true') === 'true';
 
   // 保留已有的日间墙面和深色书页偏好，夜间可在「灯光与环境」中单独调整。
   function applyAppearance() {
@@ -110,6 +112,17 @@
     return updateActions[update.state];
   }
 
+  function renderNotes(notes) {
+    const items = Array.isArray(update[root.lang]) ? update[root.lang].filter(item => typeof item === 'string') : [];
+    notes.hidden = !items.length;
+    if (notes.children.length === items.length && items.every((item, i) => notes.children[i].textContent === item)) return;
+    notes.replaceChildren(...items.map(item => {
+      const row = document.createElement('li');
+      row.textContent = item;
+      return row;
+    }));
+  }
+
   function renderUpdate() {
     const card = document.getElementById('android-update');
     if (!card) return;
@@ -130,16 +143,7 @@
       const fileSize = release.querySelector('.update-size');
       const sizeText = Number.isFinite(size) && size > 0 ? updateSize(size) : '';
       if (fileSize.textContent !== sizeText) fileSize.textContent = sizeText;
-      const notes = release.querySelector('ul');
-      const items = Array.isArray(update[root.lang]) ? update[root.lang].filter(item => typeof item === 'string') : [];
-      notes.hidden = !items.length;
-      if (notes.children.length !== items.length || items.some((item, i) => notes.children[i].textContent !== item)) {
-        notes.replaceChildren(...items.map(item => {
-          const row = document.createElement('li');
-          row.textContent = item;
-          return row;
-        }));
-      }
+      renderNotes(release.querySelector('ul'));
     }
 
     const meter = card.querySelector('.update-meter');
@@ -152,8 +156,15 @@
       meter.querySelector('span').textContent = `${updateSize(bytes)} / ${updateSize(size)}`;
     }
 
-    const button = card.querySelector('button');
+    let button = card.querySelector('button');
     const action = updateAction();
+    // 检查期间按下的触控或空格键，不能在松开时触发新出现的下载操作。
+    if (button.dataset.action === 'check' && action === 'download') {
+      const fresh = button.cloneNode(false);
+      button.replaceWith(fresh);
+      button = fresh;
+    }
+    button.onclick = () => requestUpdate();
     const buttonFocused = document.activeElement === button;
     button.dataset.action = action || '';
     button.hidden = !action;
@@ -171,16 +182,97 @@
     return (bytes / 1e6).toLocaleString(root.lang, { maximumFractionDigits: 1 }) + ' MB';
   }
 
+  function checkOnStartup(transferring) {
+    if (!autoUpdate || !sendUpdate || startup || update.state !== 'idle') return;
+    startup = { state: 'checking', transferring };
+    sendUpdate('check');
+  }
+
+  function showStartupUpdate() {
+    if (startup?.state !== 'available') return;
+    const { ui, importing, backing } = window.folio;
+    // 用户已在查看更新详情时，直接在原位置显示结果。
+    if (ui.panelMode === 'settings' && document.querySelector('#android-about:not([hidden])')) {
+      startup = null;
+      return;
+    }
+    // 安卓冷启动时可见的 WebView 也可能尚无输入焦点，不能等第一次触摸才提示。
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', showStartupUpdate, { once: true });
+      return;
+    }
+    // 等用户收起面板或结束笔记，避免弹窗抢走输入焦点。
+    const panel = ui.panelMode ? ui.panel : ui.popped ? document.getElementById(ui.popped.id)
+      : document.getElementById('note-in');
+    if (panel && !panel.hidden) {
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        showStartupUpdate();
+      });
+      observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      return;
+    }
+    if (importing || backing || startup.transferring()) {
+      setTimeout(showStartupUpdate, 500);
+      return;
+    }
+    startup = null;
+    const zh = root.lang === 'zh-CN';
+    const prompt = document.createElement('dialog');
+    prompt.id = 'android-update-prompt';
+    prompt.setAttribute('aria-labelledby', 'update-title');
+    prompt.setAttribute('aria-describedby', 'update-version');
+    prompt.innerHTML = `
+      <header><img src="icons/icon-192.png" alt="" width="48" height="48">
+        <div><h2 id="update-title">${updateMessages.available[zh ? 0 : 1]}</h2>
+          <div id="update-version"></div></div>
+      </header>
+      <ul></ul>
+      <div class="update-actions">
+        <button type="button" data-action="later" autofocus>${zh ? '稍后' : 'Later'}</button>
+        <button type="button" data-action="view">${zh ? '查看更新' : 'View update'}</button>
+      </div>`;
+    prompt.querySelector('#update-version').textContent = `Folio ${update.version} · ${updateSize(update.size)}`;
+    renderNotes(prompt.querySelector('ul'));
+    // 模态框内的快捷键不应翻页或关闭正在阅读的书。
+    prompt.addEventListener('keydown', event => event.stopPropagation());
+    prompt.addEventListener('close', () => prompt.remove(), { once: true });
+    prompt.querySelector('[data-action="later"]').onclick = () => prompt.close();
+    prompt.querySelector('[data-action="view"]').onclick = () => {
+      prompt.close();
+      ui.openSettings('about');
+    };
+    document.body.append(prompt);
+    prompt.showModal();
+  }
+
   function requestUpdate(action = updateAction()) {
     const command = updateCommands[action];
     if (!command || !sendUpdate) return;
     update = { ...(command === 'check' ? {} : update), state: pendingUpdates[command] };
     renderUpdate();
+    // 手动检查可接管同一笔请求，不向原生端重复发送。
+    if (startup?.state === 'checking' && command === 'check') {
+      startup = null;
+      return;
+    }
     sendUpdate(command);
   }
 
   function receiveUpdate(info) {
     if (!nativeUpdateStates.has(info?.state)) return;
+    if (startup) {
+      if (info.state === 'checking') return;
+      if (startup.state !== 'checking' || info.state !== 'available' || !info.version) {
+        startup = null;
+        return;
+      }
+      startup.state = 'available';
+      update = info;
+      renderUpdate();
+      showStartupUpdate();
+      return;
+    }
     // 取消请求发出后，忽略已经排队的下载进度，等原生返回结果。
     if (update.state === 'cancelling' && info.state === 'downloading') return;
     update = info;
@@ -211,13 +303,26 @@
           <button type="button" class="update-recheck" hidden>${updateButtons.recheck[zh ? 0 : 1]}</button>
         </div>
       </div>
+      <div class="line auto-update">
+        <label for="android-auto-update">${zh ? '启动时自动检查更新' : 'Check for updates at launch'}</label>
+        <button type="button" class="switch" id="android-auto-update" role="switch" aria-checked="${autoUpdate}"></button>
+      </div>
       <h3>${zh ? '更新日志' : 'Release notes'}</h3>
       <div class="release-list"></div>`;
     pane.querySelector('.app-version').textContent = (zh ? '当前版本 ' : 'Version ') + releases[0].version;
     const updateCard = pane.querySelector('#android-update');
     updateCard.querySelector('.update-status').id = `${pane.id}-update-status`;
-    updateCard.querySelector('button').addEventListener('click', () => requestUpdate());
     updateCard.querySelector('.update-recheck').addEventListener('click', () => requestUpdate('recheck'));
+    const toggle = pane.querySelector('#android-auto-update');
+    toggle.addEventListener('click', () => {
+      autoUpdate = !autoUpdate;
+      toggle.setAttribute('aria-checked', String(autoUpdate));
+      save('autoUpdate', String(autoUpdate));
+      if (!autoUpdate && startup?.state === 'checking') {
+        startup.state = 'cancelling';
+        sendUpdate('cancel');
+      }
+    });
     renderUpdate();
     const list = pane.querySelector('.release-list');
     releases.forEach((release, index) => {
@@ -301,7 +406,10 @@
     });
     return tab => {
       body.scrollTop = 0;
-      if (tab === 'about' && about.lang !== root.lang) renderAbout(about, icons);
+      if (tab === 'about') {
+        if (startup?.state === 'available') startup = null;
+        if (about.lang !== root.lang) renderAbout(about, icons);
+      }
     };
   }
 
@@ -320,6 +428,7 @@
       sendUpdate = send;
       renderUpdate();
     },
+    checkOnStartup,
     receiveUpdate,
   };
   applyAppearance();

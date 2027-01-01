@@ -173,6 +173,8 @@ final class DocumentBridge extends WebMessagePort.WebMessageCallback {
     }
 
     void open(Uri uri, boolean tree) {
+        // 扫描文件夹也属于导入过程，结束之前先不显示启动更新提示。
+        send("read-start");
         io.execute(() -> {
             JSONArray list = new JSONArray();
             try {
