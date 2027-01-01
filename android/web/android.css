@@ -193,7 +193,7 @@ body[data-consult]:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-
   width: min(360px, calc(100% - 32px));
   max-width: none;
   max-height: calc(100% - 32px);
-  padding: 22px;
+  padding: 22px 22px 12px;
   border: 0;
   color: var(--fg);
   overflow-wrap: anywhere;
@@ -207,6 +207,7 @@ body[data-consult]:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-
   margin: 0;
   padding-left: 18px;
   font-size: 15px;
+  min-height: 1.55em;
   line-height: 1.55;
   overflow: auto;
   overscroll-behavior: contain;
@@ -264,9 +265,23 @@ body[data-consult]:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-
   box-shadow: none;
 }
 #android-update .update-recheck, #android-update-prompt [data-action='later'] { font-weight: 500; }
+#android-update-prompt [data-action='skip'] {
+  flex-basis: 100%;
+  color: var(--text2);
+  font-size: 14px;
+  font-weight: 500;
+  background: none;
+  box-shadow: none;
+}
+/* 低矮的横屏尽量让按钮并排，给可滚动的更新说明留出空间。 */
+@media (max-height: 340px) {
+  #android-update-prompt[open] { width: min(480px, calc(100% - 32px)); padding: 14px 18px; gap: 10px; }
+  #android-update-prompt img { width: 36px; height: 36px; border-radius: 10px; }
+  #android-update-prompt [data-action='skip'] { flex-basis: auto; }
+}
 :is(#android-update, #android-update-prompt) button:not(:disabled):active { background: color-mix(in srgb, var(--glass-accent) 25%, var(--panel)); }
 #android-update button:disabled { opacity: .55; }
-#android-update :is(button, .update-status):focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 2px; }
+:is(#android-update, #android-update-prompt) :is(button, .update-status):focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 2px; }
 #android-about .release-list { background: var(--fill); padding: 0 15px; border-radius: 20px; }
 #android-about details + details { border-top: 1px solid var(--fill2); }
 #android-about summary { min-height: 51px; gap: 6px; font-variant-numeric: tabular-nums; }

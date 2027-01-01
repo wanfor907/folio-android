@@ -218,6 +218,7 @@
     }
     startup = null;
     const zh = root.lang === 'zh-CN';
+    const { version, size } = update;
     const prompt = document.createElement('dialog');
     prompt.id = 'android-update-prompt';
     prompt.setAttribute('aria-labelledby', 'update-title');
@@ -231,8 +232,9 @@
       <div class="update-actions">
         <button type="button" data-action="later" autofocus>${zh ? '稍后' : 'Later'}</button>
         <button type="button" data-action="view">${zh ? '查看更新' : 'View update'}</button>
+        <button type="button" data-action="skip">${zh ? '跳过此版本' : 'Skip this version'}</button>
       </div>`;
-    prompt.querySelector('#update-version').textContent = `Folio ${update.version} · ${updateSize(update.size)}`;
+    prompt.querySelector('#update-version').textContent = `Folio ${version} · ${updateSize(size)}`;
     renderNotes(prompt.querySelector('ul'));
     // 模态框内的快捷键不应翻页或关闭正在阅读的书。
     prompt.addEventListener('keydown', event => event.stopPropagation());
@@ -241,6 +243,12 @@
     prompt.querySelector('[data-action="view"]').onclick = () => {
       prompt.close();
       ui.openSettings('about');
+    };
+    prompt.querySelector('[data-action="skip"]').onclick = () => {
+      prompt.close();
+      save('skippedVersion', version);
+      update = { state: 'idle' };
+      renderUpdate();
     };
     document.body.append(prompt);
     prompt.showModal();
@@ -263,7 +271,9 @@
     if (!nativeUpdateStates.has(info?.state)) return;
     if (startup) {
       if (info.state === 'checking') return;
-      if (startup.state !== 'checking' || info.state !== 'available' || !info.version) {
+      // 只过滤自动检查的同一版本。手动检查（含接管启动请求）仍显示完整结果。
+      if (startup.state !== 'checking' || info.state !== 'available' || !info.version ||
+          read('skippedVersion', [info.version], null) === info.version) {
         startup = null;
         return;
       }

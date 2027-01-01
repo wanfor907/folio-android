@@ -23,8 +23,9 @@ const types = { '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/
   '.webmanifest':'application/manifest+json', '.json':'application/json' };
 const origin = 'https://appassets.androidplatform.net';
 const errors = [];
-const nextRelease = { version: '1.0.13', size: 41548698, 'zh-CN': ['改进阅读体验'],
+const nextRelease = { version: '1.0.14', size: 41548698, 'zh-CN': ['改进阅读体验'],
   en: ['Improved reading', '<img src="/unexpected-update-image" alt="unsafe">'] };
+const newerRelease = { ...nextRelease, version: '1.0.15' };
 const updateMessages = page => page.evaluate(() =>
   window.testUpdateBridge.messages.filter(data => data.startsWith('update:')));
 const sendUpdate = (page, state, detail = {}) => page.evaluate(status =>
@@ -80,7 +81,7 @@ try {
   });
   await page.goto(origin + '/index.html?dev');
   await page.waitForFunction(() => window.folio?.lastRenderT && window.folioAndroidBack);
-  const result = await page.evaluate(async release => {
+  const result = await page.evaluate(async ({ release, newerRelease }) => {
     const app = window.folio;
     const { port1, port2 } = new MessageChannel();
     const captures = [];
@@ -222,27 +223,27 @@ try {
     const beforeRecheck = updates.length;
     recheck.click();
     await wait(() => updates.length > beforeRecheck);
-    await showUpdate('available', { ...release, version: '1.0.14' });
+    await showUpdate('available', newerRelease);
     await clickUpdate('download', 'Download and install');
-    await showUpdate('verifying', release);
+    await showUpdate('verifying', newerRelease);
     const verifying = updateStatus();
-    await showUpdate('error', { ...release, reason: 'verify' });
+    await showUpdate('error', { ...newerRelease, reason: 'verify' });
     const verificationFailed = updateStatus();
     await clickUpdate('check', 'Check again');
-    await showUpdate('ready', release);
+    await showUpdate('ready', newerRelease);
     await clickUpdate('install', 'Install update');
-    await showUpdate('permission', release);
+    await showUpdate('permission', newerRelease);
     const permission = updateStatus();
     await clickUpdate('install', 'Allow installation');
-    await showUpdate('installing', release);
+    await showUpdate('installing', newerRelease);
     const installing = updateStatus();
-    await showUpdate('cancelled', { ...release, ready: true });
+    await showUpdate('cancelled', { ...newerRelease, ready: true });
     const cancelledInstall = updateStatus();
     await clickUpdate('install', 'Retry installation');
-    await showUpdate('error', { ...release, reason: 'install', ready: true });
+    await showUpdate('error', { ...newerRelease, reason: 'install', ready: true });
     const installFailed = updateStatus();
     await clickUpdate('install', 'Retry installation');
-    await showUpdate('installed', release);
+    await showUpdate('installed', newerRelease);
     const installed = updateStatus();
     gotoTab('app');
     choose('zh-CN');
@@ -267,7 +268,7 @@ try {
       updater: { previewDisabled, startupCurrent, checkLabel, checking, current, network, chineseNotes, english, reopened, progress,
         cancelledDownload, downloadFailed, verifying, verificationFailed, permission, installing, cancelledInstall,
         installFailed, installed } };
-  }, nextRelease);
+  }, { release: nextRelease, newerRelease });
   const {captures, ...checks} = result;
   console.log('消息和归架', JSON.stringify(checks));
   assert(checks.back && checks.atRoot && checks.saved && checks.cancelled && checks.failed);
@@ -359,24 +360,25 @@ try {
   assert.deepEqual(await updateMessages(networkError), ['update:check']);
   await networkError.close();
 
-  async function showStartupPrompt(session, laterLabel, viewLabel) {
+  async function showStartupPrompt(session, language, release = nextRelease) {
     await expectStartupCheck(session);
-    await sendUpdate(session, 'available', nextRelease);
+    await sendUpdate(session, 'available', release);
     const prompt = dialog(session);
     await prompt.waitFor();
     assert.ok(await prompt.evaluate(el => el.matches(':modal') &&
       !window.folio.reader.isOpen && !window.folio.ui.panelMode));
-    assert.ok((await prompt.innerText()).includes(nextRelease.version));
+    assert.ok((await prompt.locator('#update-version').innerText()).includes('Folio ' + release.version + ' ·'));
     assert.equal(await prompt.locator('li img').count(), 0);
     const later = prompt.locator('button[data-action="later"]');
     const view = prompt.locator('button[data-action="view"]');
-    assert.equal(await later.innerText(), laterLabel);
-    assert.equal(await view.innerText(), viewLabel);
-    return { later, view };
+    const skip = prompt.locator('button[data-action="skip"]');
+    assert.deepEqual([await later.innerText(), await view.innerText(), await skip.innerText()],
+      language === 'zh-CN' ? ['稍后', '查看更新', '跳过此版本'] : ['Later', 'View update', 'Skip this version']);
+    return { later, view, skip };
   }
 
   const dismissed = await startUpdateSession();
-  const { later } = await showStartupPrompt(dismissed, '稍后', '查看更新');
+  const { later } = await showStartupPrompt(dismissed, 'zh-CN');
   await later.tap();
   await flushUpdateBridge(dismissed);
   assert.equal(await dialog(dismissed).count(), 0);
@@ -385,7 +387,7 @@ try {
   await dismissed.close();
 
   const backedOut = await startUpdateSession();
-  await showStartupPrompt(backedOut, '稍后', '查看更新');
+  await showStartupPrompt(backedOut, 'zh-CN');
   assert.equal(await backedOut.evaluate(() => window.folioAndroidBack()), true);
   await flushUpdateBridge(backedOut);
   assert.equal(await dialog(backedOut).count(), 0);
@@ -397,7 +399,7 @@ try {
   await backedOut.close();
 
   const viewed = await startUpdateSession();
-  const { view } = await showStartupPrompt(viewed, 'Later', 'View update');
+  const { view } = await showStartupPrompt(viewed, 'en');
   await view.tap();
   await flushUpdateBridge(viewed);
   assert.equal(await dialog(viewed).count(), 0);
@@ -496,7 +498,68 @@ try {
   assert.deepEqual(await updateMessages(busy), ['update:check']);
   await busy.close();
 
+  async function expectManualRelease(session, commands) {
+    await sendUpdate(session, 'available', nextRelease);
+    await flushUpdateBridge(session);
+    assert.equal(await dialog(session).count(), 0);
+    assert.equal(await updateCard(session).getAttribute('data-update-state'), 'available');
+    const version = updateCard(session).locator('.update-version');
+    assert.ok(await version.isVisible());
+    assert.equal(await version.innerText(), nextRelease.version);
+    assert.ok(await checkButton(session).isVisible());
+    assert.ok(await checkButton(session).isEnabled());
+    assert.equal(await checkButton(session).innerText(), 'Download and install');
+    assert.equal(await session.locator(switchSelector).getAttribute('aria-checked'), 'true');
+    assert.deepEqual(await updateMessages(session), commands);
+  }
+
+  async function checkSkippedRelease(session) {
+    await openAbout(session);
+    await updateCard(session).getByRole('button', { name: /^(Check for updates|Check again)$/ }).tap();
+    await session.waitForFunction(() => window.testUpdateBridge.messages.filter(data => data === 'update:check').length >= 2);
+    await sendUpdate(session, 'checking');
+    await expectManualRelease(session, ['update:check', 'update:check']);
+  }
+
+  // 从真实触控跳过，随后手动检查也能看到同一版本并使用下载入口。
+  const skipped = await startUpdateSession();
+  const { skip } = await showStartupPrompt(skipped, 'en');
+  await skip.tap();
+  await flushUpdateBridge(skipped);
+  assert.equal(await dialog(skipped).count(), 0);
+  assert.equal(await skipped.evaluate(() => !!window.folio.ui.panelMode), false);
+  assert.deepEqual(await updateMessages(skipped), ['update:check']);
+  await checkSkippedRelease(skipped);
+  await skipped.close();
+
+  // 同一浏览器上下文中的新页面模拟重启。手动检查后仍应静默处理同一版本。
+  const restarted = await startUpdateSession();
+  await expectStartupCheck(restarted);
+  await sendUpdate(restarted, 'available', nextRelease);
+  await flushUpdateBridge(restarted);
+  assert.equal(await dialog(restarted).count(), 0);
+  assert.deepEqual(await updateMessages(restarted), ['update:check']);
+  await checkSkippedRelease(restarted);
+  await restarted.close();
+
+  const skippedTakeover = await startUpdateSession();
+  await expectStartupCheck(skippedTakeover);
+  await openAbout(skippedTakeover);
+  await checkButton(skippedTakeover).tap();
+  await expectManualRelease(skippedTakeover, ['update:check']);
+  await checkButton(skippedTakeover).tap();
+  await flushUpdateBridge(skippedTakeover);
+  assert.deepEqual(await updateMessages(skippedTakeover), ['update:check', 'update:download']);
+  await skippedTakeover.close();
+
+  const newer = await startUpdateSession();
+  await showStartupPrompt(newer, 'en', newerRelease);
+  await flushUpdateBridge(newer);
+  assert.deepEqual(await updateMessages(newer), ['update:check']);
+  await newer.close();
+
   assert.deepEqual(errors,[]);
+  console.log('跳过版本跨启动生效、同版本可手动查看和下载、较新版本再次提示通过');
   console.log('手动接管、关闭后重查、按住检查键、扫描和笔记输入期间延后提醒通过');
   console.log('启动检查、静默结果、中英文提示、查看更新和开关跨启动验证通过');
   console.log('通过，备份、PDF、三段传输的字节数',buffers.map(b => b.length));

@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.13",
+    "code": 11300,
+    "date": "2027-01-01",
+    "zh-CN": [
+      "在启动更新弹窗选择「跳过此版本」，以后启动时不再提醒这一版。仍可在「设置 → 关于」手动查找并安装该版本，后续新版仍会提醒。"
+    ],
+    "en": [
+      "Choose “Skip this version” in the launch prompt to stop reminders for that version. You can still find and install it from Settings → About, and Folio will alert you about later versions."
+    ]
+  },
+  {
     "version": "1.0.12",
     "code": 11200,
     "date": "2027-01-01",

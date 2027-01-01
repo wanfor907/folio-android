@@ -1,14 +1,14 @@
 # Folio 安卓本地版
 
-这个目录把 [proclus381/folio 的 791256d 版本](https://github.com/proclus381/folio/tree/791256d493a0b40a3f3dea04e787083a612f6a06) 制作为本地签名的安卓应用。上游提交对应桌面版 1.0.5。安卓版本为 1.0.12，沿用本项目的签名身份，未经上游官方签名。
+这个目录把 [proclus381/folio 的 791256d 版本](https://github.com/proclus381/folio/tree/791256d493a0b40a3f3dea04e787083a612f6a06) 制作为本地签名的安卓应用。上游提交对应桌面版 1.0.5。安卓版本为 1.0.13，沿用本项目的签名身份，未经上游官方签名。
 
 安卓适配日期为 2026 年 12 月 30 日至 2027 年 1 月 1 日。上游 Folio 版权归 proclus381 所有。Folio 及本目录中的适配代码按 GPL-3.0-only 提供，不附带担保。完整条款和各项第三方声明见 [LICENSE](../folio/LICENSE) 和 [COPYRIGHT](../folio/COPYRIGHT)。原有字体、素材和第三方库保留各自的许可证。
 
-## 1.0.12 的使用与升级
+## 1.0.13 的使用与升级
 
 从 1.0.10 或更早版本升级时，请先从 [GitHub Releases](https://github.com/wanfor907/folio-android/releases/latest) 下载新版 APK，直接安装一次。1.0.11 起可以打开「设置 → 关于 → 检查更新」。若有更高版本，先查看版本号、大小和更新说明，再选择「下载并安装」。下载中可取消。设备首次要求授权时，点「允许安装」，在安卓设置中允许 Folio 安装应用，返回后在系统对话框确认更新。拒绝授权或取消不会卸载旧版。详见 [Android 的安装来源授权说明](https://developer.android.com/distribute/marketing-tools/alternative-distribution)。
 
-1.0.12 起默认在启动时自动检查更新，只有发现新版才弹窗。选择「稍后」即可继续使用，选择「查看更新」可查看版本详情并按上述流程下载。已是最新版或检查失败时保持静默。可在「设置 → 关于」关闭或重新开启「启动时自动检查更新」，手动检查始终可用。
+1.0.12 起默认在启动时自动检查更新，只有发现新版才弹窗。选择「稍后」即可继续使用，选择「查看更新」可查看版本详情并按上述流程下载。1.0.13 起可选择「跳过此版本」，以后启动时不再提醒这一版，发现后续新版仍会提醒。仍可在「设置 → 关于」手动查找并下载安装跳过的版本。已是最新版或检查失败时保持静默。可在「设置 → 关于」关闭或重新开启「启动时自动检查更新」，手动检查始终可用。
 
 自动和手动检查均通过 HTTPS 查询本仓库的最新正式版，下载使用 GitHub 下载服务。检查请求不包含书库、阅读进度或笔记。无法访问 GitHub 时可手动重试，或在能访问 GitHub 的设备上下载 APK 后传到手机。安装仍需在系统对话框确认。
 
@@ -25,6 +25,7 @@
 | 1.0.10 | 关于 | 在「设置 → 关于」查看本机安装的版本及每一版的更新内容。 |
 | 1.0.11 | 检查更新 | 在「关于」中手动查询正式版，下载、校验并交给系统安装。 |
 | 1.0.12 | 启动时自动检查更新 | 默认开启，发现新版才提醒。在「设置 → 关于」可调整开关。 |
+| 1.0.13 | 跳过此版本 | 在启动更新弹窗跳过当前提示的版本，仍可手动下载安装。 |
 
 Android 15 起，在三键导航下沿用设备的系统按键底色，即使应用手动选了相反的外观也保持按键清晰。手势条和状态栏按页面配色。两种导航的衬底行为见 [Android 的边到边显示说明](https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge)。
 
@@ -77,11 +78,11 @@ pwsh -File .\android\build.ps1
 pwsh -File .\android\build.ps1 -SdkRoot "D:\Android\Sdk" -JdkRoot "C:\Program Files\Java\jdk-17"
 ```
 
-输出为 `output\Folio-1.0.12.apk` 和 `output\folio-update.json`。脚本使用 AAPT2、javac、D8、zipalign 和 apksigner，通过清单、签名和资源校验后才写入目标位置。每次构建使用独立临时目录。签名和 ZIP 时间戳可能导致重建后的 APK 摘要不同。
+输出为 `output\Folio-1.0.13.apk` 和 `output\folio-update.json`。脚本使用 AAPT2、javac、D8、zipalign 和 apksigner，通过清单、签名和资源校验后才写入目标位置。每次构建使用独立临时目录。签名和 ZIP 时间戳可能导致重建后的 APK 摘要不同。
 
 默认签名身份保存在当前 Windows 用户的 `.android\folio-local` 下。首次构建自动创建 PKCS#12 文件，随机口令通过 Windows 当前用户的 DPAPI 加密保存。请保留这两项和原 Windows 用户环境。只把文件复制到其他电脑通常无法解密口令。不要向别人发送签名目录。
 
-覆盖升级时保持包名 `io.github.proclus381.folio.local`、签名身份和上述 WebView 来源不变。当前为 1.0.12 和 11200，上一版为 1.0.11 和 11100。包名末段的 `.local` 用于保留应用身份。若系统提示签名冲突，请先核对安装包和签名。卸载或清除应用数据会移除本地书库。
+覆盖升级时保持包名 `io.github.proclus381.folio.local`、签名身份和上述 WebView 来源不变。当前为 1.0.13 和 11300，上一版为 1.0.12 和 11200。包名末段的 `.local` 用于保留应用身份。若系统提示签名冲突，请先核对安装包和签名。卸载或清除应用数据会移除本地书库。
 
 ## 每次更新
 
@@ -101,7 +102,7 @@ $env:FOLIO_QA_TLS = '1'
 # 如需在 Windows 上用 Chrome 的 Direct3D 11 渲染和三倍像素比测试
 $env:FOLIO_QA_GPU = '1'
 $env:FOLIO_QA_HIDPI = '1'
-python -X utf8 -m zipfile -e .\output\Folio-1.0.12.apk .\qa-work\apk
+python -X utf8 -m zipfile -e .\output\Folio-1.0.13.apk .\qa-work\apk
 node .\android\tests\chrome\mobile-check.mjs .\qa-work\apk\assets\web .\qa-work\chrome
 node .\android\tests\chrome\bridge-check.mjs .\qa-work\apk\assets\web .\qa-work\chrome
 ```
