@@ -23,9 +23,9 @@ const types = { '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/
   '.webmanifest':'application/manifest+json', '.json':'application/json' };
 const origin = 'https://appassets.androidplatform.net';
 const errors = [];
-const nextRelease = { version: '1.0.14', size: 41548698, 'zh-CN': ['改进阅读体验'],
+const nextRelease = { version: '1.0.15', size: 41548698, 'zh-CN': ['改进阅读体验'],
   en: ['Improved reading', '<img src="/unexpected-update-image" alt="unsafe">'] };
-const newerRelease = { ...nextRelease, version: '1.0.15' };
+const newerRelease = { ...nextRelease, version: '1.0.16' };
 const updateMessages = page => page.evaluate(() =>
   window.testUpdateBridge.messages.filter(data => data.startsWith('update:')));
 const sendUpdate = (page, state, detail = {}) => page.evaluate(status =>
@@ -305,9 +305,12 @@ try {
   await page.close();
 
   // 每次用独立页面启动，沿用同一个浏览器上下文中的语言和更新偏好。
-  async function startUpdateSession(holdFirstFrame = false) {
+  async function startUpdateSession(holdFirstFrame = false, skippedVersion) {
     const session = await newPage();
     await session.bringToFront();
+    if (skippedVersion !== undefined) {
+      await session.addInitScript(version => localStorage.setItem('folio.skippedVersion', version), skippedVersion);
+    }
     const mainScript = Promise.withResolvers();
     if (holdFirstFrame) {
       await session.route('**/js/main.js', async route => {
@@ -349,6 +352,32 @@ try {
   const updateCard = session => session.locator('#android-update');
   const checkButton = session => updateCard(session).locator('.update-actions button').first();
   const switchSelector = 'button#android-auto-update[role="switch"]';
+  const skippedRow = session => session.locator('#android-skipped-update');
+
+  async function expectSkippedRow(session, label) {
+    const row = skippedRow(session);
+    assert.ok(await row.isVisible());
+    assert.equal(await row.locator('.skipped-version').innerText(), nextRelease.version);
+    const undo = row.locator('button#android-unskip');
+    assert.equal(await undo.innerText(), label);
+    assert.ok(await undo.isEnabled());
+    return undo;
+  }
+
+  async function undoSkippedRelease(session, label, autoUpdate) {
+    const commands = await updateMessages(session);
+    const toggle = session.locator(switchSelector);
+    assert.equal(await toggle.getAttribute('aria-checked'), autoUpdate);
+    const undo = await expectSkippedRow(session, label);
+    await undo.tap();
+    await flushUpdateBridge(session);
+    assert.equal(await skippedRow(session).isVisible(), false);
+    assert.equal(await dialog(session).count(), 0);
+    assert.deepEqual(await updateMessages(session), commands);
+    assert.equal(await toggle.getAttribute('aria-checked'), autoUpdate);
+    assert.deepEqual(await session.evaluate(() => [localStorage.getItem('folio.skippedVersion'),
+      localStorage.getItem('folio.autoUpdate')]), [null, autoUpdate]);
+  }
 
   const networkError = await startUpdateSession(true);
   await expectStartupCheck(networkError);
@@ -357,6 +386,7 @@ try {
   assert.equal(await dialog(networkError).count(), 0);
   await openAbout(networkError);
   assert.equal(await updateCard(networkError).getAttribute('data-update-state'), 'idle');
+  assert.equal(await skippedRow(networkError).isVisible(), false);
   assert.deepEqual(await updateMessages(networkError), ['update:check']);
   await networkError.close();
 
@@ -515,10 +545,12 @@ try {
 
   async function checkSkippedRelease(session) {
     await openAbout(session);
+    await expectSkippedRow(session, 'Undo skip');
     await updateCard(session).getByRole('button', { name: /^(Check for updates|Check again)$/ }).tap();
     await session.waitForFunction(() => window.testUpdateBridge.messages.filter(data => data === 'update:check').length >= 2);
     await sendUpdate(session, 'checking');
     await expectManualRelease(session, ['update:check', 'update:check']);
+    await expectSkippedRow(session, 'Undo skip');
   }
 
   // 从真实触控跳过，随后手动检查也能看到同一版本并使用下载入口。
@@ -553,13 +585,43 @@ try {
   await skippedTakeover.close();
 
   const newer = await startUpdateSession();
-  await showStartupPrompt(newer, 'en', newerRelease);
+  const { later: dismissNewer } = await showStartupPrompt(newer, 'en', newerRelease);
   await flushUpdateBridge(newer);
   assert.deepEqual(await updateMessages(newer), ['update:check']);
+  await dismissNewer.tap();
+  await openAbout(newer);
+  await undoSkippedRelease(newer, 'Undo skip', 'true');
   await newer.close();
+
+  // 取消跳过后的首次启动仍会提示同一版本。再次跳过后，关闭自动检查并切换语言。
+  const restored = await startUpdateSession();
+  const { skip: skipAgain } = await showStartupPrompt(restored, 'en');
+  await skipAgain.tap();
+  await openAbout(restored);
+  await restored.locator(switchSelector).tap();
+  await restored.locator('[data-tab="app"]').tap();
+  await restored.locator('#android-preferences input[value="zh-CN"]').tap();
+  await restored.close();
+
+  const disabledWithSkip = await startUpdateSession();
+  await flushUpdateBridge(disabledWithSkip);
+  assert.deepEqual(await updateMessages(disabledWithSkip), []);
+  await openAbout(disabledWithSkip);
+  await undoSkippedRelease(disabledWithSkip, '取消跳过', 'false');
+  const installedVersion = await disabledWithSkip.evaluate(() => window.folioReleases[0].version);
+  await disabledWithSkip.close();
+
+  // 模拟覆盖升级后留在本机的记录，已安装的版本和更早的版本都不显示。
+  for (const version of [installedVersion, '1.0.13']) {
+    const stale = await startUpdateSession(false, version);
+    await openAbout(stale);
+    assert.equal(await skippedRow(stale).isVisible(), false, `关于页显示了失效的跳过版本 ${version}`);
+    await stale.close();
+  }
 
   assert.deepEqual(errors,[]);
   console.log('跳过版本跨启动生效、同版本可手动查看和下载、较新版本再次提示通过');
+  console.log('关于页中英文取消跳过、关闭自动检查时取消跳过、下次启动恢复提示、已安装和旧版本隐藏通过');
   console.log('手动接管、关闭后重查、按住检查键、扫描和笔记输入期间延后提醒通过');
   console.log('启动检查、静默结果、中英文提示、查看更新和开关跨启动验证通过');
   console.log('通过，备份、PDF、三段传输的字节数',buffers.map(b => b.length));

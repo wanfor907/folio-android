@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.14",
+    "code": 11400,
+    "date": "2027-01-01",
+    "zh-CN": [
+      "在「设置 → 关于」查看已跳过的版本号，可点「取消跳过」。若已开启启动自动检查，Folio 下次启动时可以再次提醒这一版。"
+    ],
+    "en": [
+      "See the skipped version in Settings → About and choose “Undo skip.” If automatic checks are on, Folio can remind you about that version again the next time it opens."
+    ]
+  },
+  {
     "version": "1.0.13",
     "code": 11300,
     "date": "2027-01-01",

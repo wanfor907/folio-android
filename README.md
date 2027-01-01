@@ -10,6 +10,7 @@
 - 从 1.0.11 起，点右下角齿轮，打开「关于 → 检查更新」。有新版时可查看说明、下载及安装。首次可能需要在 Android 中允许 Folio 安装应用，最后一步由系统请求确认。
 - 从 1.0.12 起，Folio 默认在启动时通过 GitHub 检查更新。发现新版时，可选「稍后」或「查看更新」。在「设置 → 关于」关掉「启动时自动检查更新」后，仍可手动检查。
 - 从 1.0.13 起，点「跳过此版本」后，启动时不再提醒这一版。在「关于」页仍能手动检查并安装，后续版本仍会提醒。
+- 从 1.0.14 起，可在「设置 → 关于」查看已跳过的版本号。点「取消跳过」后，若自动检查已开启，下次启动时会再次提醒仍可用的这一版。
 - 安装前会核对大小、SHA-256、包名、版本和签名证书。更新检查无需上传书库。离线时仍可查看当前版本和更新日志。
 
 ## 源码与构建
@@ -28,4 +29,4 @@ Folio 原作 © 2026 proclus381。Android 适配修改于 2026 年 12 月 30 日
 
 ## English
 
-An unofficial Android adaptation of Folio. Download the APK and the matching full source archive from [Releases](https://github.com/wanfor907/folio-android/releases/latest). Starting with 1.0.11, use **Settings → About → Check for updates**. As of 1.0.12, Folio also checks GitHub at launch and prompts you only if an update is available. To disable automatic checks, turn off **Check for updates at launch** in **Settings → About**. Starting with 1.0.13, choose **Skip this version** to silence reminders for that release. You can still check for it manually, and the next version will trigger a new prompt if automatic checks are enabled. Folio verifies the download and requests installation through Android. Back up your library before updating and keep the previous installation in place.
+An unofficial Android adaptation of Folio. Download the APK and the matching full source archive from [Releases](https://github.com/wanfor907/folio-android/releases/latest). Starting with 1.0.11, use **Settings → About → Check for updates**. As of 1.0.12, Folio also checks GitHub at launch and prompts you only if an update is available. To disable automatic checks, turn off **Check for updates at launch** in **Settings → About**. Starting with 1.0.13, choose **Skip this version** to silence reminders for that release. You can still check for it manually, and the next version will trigger a new prompt if automatic checks are enabled. Starting with 1.0.14, **Settings → About** shows the skipped version. Choose **Undo skip** to restore its reminder at the next launch if the version is still available and automatic checks are on. Folio verifies the download and requests installation through Android. Back up your library before updating and keep the previous installation in place.

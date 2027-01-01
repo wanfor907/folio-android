@@ -182,6 +182,16 @@
     return (bytes / 1e6).toLocaleString(root.lang, { maximumFractionDigits: 1 }) + ' MB';
   }
 
+  function skippedVersion() {
+    // 旧版的跳过记录会随覆盖安装和书库备份保留，只显示比本机更新的有效版本。
+    try {
+      const version = localStorage.getItem('folio.skippedVersion');
+      if (/^\d{1,9}(?:\.\d{1,9}){2}$/.test(version) &&
+          version.localeCompare(window.folioReleases[0].version, 'en', { numeric: true }) > 0) return version;
+    } catch { /* 无法读取偏好时，正常提醒可用的更新。 */ }
+    return null;
+  }
+
   function checkOnStartup(transferring) {
     if (!autoUpdate || !sendUpdate || startup || update.state !== 'idle') return;
     startup = { state: 'checking', transferring };
@@ -273,7 +283,7 @@
       if (info.state === 'checking') return;
       // 只过滤自动检查的同一版本。手动检查（含接管启动请求）仍显示完整结果。
       if (startup.state !== 'checking' || info.state !== 'available' || !info.version ||
-          read('skippedVersion', [info.version], null) === info.version) {
+          skippedVersion() === info.version) {
         startup = null;
         return;
       }
@@ -317,6 +327,10 @@
         <label for="android-auto-update">${zh ? '启动时自动检查更新' : 'Check for updates at launch'}</label>
         <button type="button" class="switch" id="android-auto-update" role="switch" aria-checked="${autoUpdate}"></button>
       </div>
+      <div class="line" id="android-skipped-update" hidden>
+        <div id="android-skipped-label">${zh ? '已跳过的版本' : 'Skipped version'}<b class="skipped-version"></b></div>
+        <button type="button" id="android-unskip" aria-describedby="android-skipped-label">${zh ? '取消跳过' : 'Undo skip'}</button>
+      </div>
       <h3>${zh ? '更新日志' : 'Release notes'}</h3>
       <div class="release-list"></div>`;
     pane.querySelector('.app-version').textContent = (zh ? '当前版本 ' : 'Version ') + releases[0].version;
@@ -324,6 +338,18 @@
     updateCard.querySelector('.update-status').id = `${pane.id}-update-status`;
     updateCard.querySelector('.update-recheck').addEventListener('click', () => requestUpdate('recheck'));
     const toggle = pane.querySelector('#android-auto-update');
+    pane.querySelector('#android-unskip').addEventListener('click', () => {
+      try { localStorage.removeItem('folio.skippedVersion'); }
+      catch {
+        window.folio.ui.toast(zh ? '取消跳过失败，请重试' : 'Could not undo the skip. Try again.');
+        return;
+      }
+      pane.querySelector('#android-skipped-update').hidden = true;
+      toggle.focus({ preventScroll: true });
+      window.folio.ui.toast(autoUpdate
+        ? (zh ? '已恢复更新提醒' : 'Reminders restored.')
+        : (zh ? '已取消跳过，自动检查仍关闭' : 'Skip removed. Auto-check is off.'));
+    });
     toggle.addEventListener('click', () => {
       autoUpdate = !autoUpdate;
       toggle.setAttribute('aria-checked', String(autoUpdate));
@@ -419,6 +445,9 @@
       if (tab === 'about') {
         if (startup?.state === 'available') startup = null;
         if (about.lang !== root.lang) renderAbout(about, icons);
+        const version = skippedVersion();
+        about.querySelector('.skipped-version').textContent = version || '';
+        about.querySelector('#android-skipped-update').hidden = !version;
       }
     };
   }

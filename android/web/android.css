@@ -189,6 +189,33 @@ body[data-consult]:not([data-chrome='hidden']) #toast { bottom: calc(var(--dock-
 #android-about .app-version { margin-top: 3px; font-size: 15px; color: var(--text2); }
 #android-about .auto-update { margin: 12px 0 20px; font-size: 15px; }
 #android-about .auto-update label { flex: 1; padding: 12px 0; cursor: pointer; }
+#android-skipped-update {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: -8px 0 20px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--fill);
+  font-size: 14px;
+}
+#android-skipped-label { flex: 1 1 105px; color: var(--text2); }
+#android-skipped-update .skipped-version {
+  display: block;
+  margin-top: 3px;
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#android-unskip {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--glass-accent);
+  font-weight: 600;
+}
+#android-unskip:active { background: color-mix(in srgb, var(--glass-accent) 14%, var(--panel)); }
 #android-update-prompt {
   width: min(360px, calc(100% - 32px));
   max-width: none;
